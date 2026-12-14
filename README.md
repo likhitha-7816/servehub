@@ -54,6 +54,10 @@ Run the tests with:
 python -m pytest -q
 ```
 
+## Deploy
+
+The live demo runs on [Render](https://render.com)'s free plan. [`render.yaml`](render.yaml) holds the whole setup: install `requirements.txt`, start the app with gunicorn, and check `/api/campuses` for health. Every push to `main` deploys automatically.
+
 ## API
 
 | Method | Path | Purpose |
