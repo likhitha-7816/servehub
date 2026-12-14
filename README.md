@@ -1,0 +1,70 @@
+# ServeHub: volunteer and attendance operations for a multi-campus church
+
+ServeHub is a small full-stack web app for the weekend operations work of a church with several campuses:
+
+- **Dashboard:** in-person and online attendance, the week-over-week change, an 8-week trend chart, and how many volunteer shifts are filled on each team.
+- **Schedule:** open shifts for the next two weekends. You fill a shift with one click, and you can only pick volunteers from the right campus and team who aren't already serving in that service.
+- **Volunteers:** a searchable directory with campus and team filters, plus an "Add volunteer" form that checks its input.
+- **Attendance:** a form for recording weekend counts. Saving again for the same date and campus updates the record instead of making a duplicate.
+
+A campus picker in the header filters every page, and the app remembers your choice between visits.
+
+## Tech
+
+| Layer | Choice | Why |
+|---|---|---|
+| Backend | Python 3, Flask, SQLite | A small JSON API with an app factory, so tests are easy to write |
+| Front end | Plain HTML, CSS and JavaScript modules | No build step; it shows a solid grasp of the DOM, `fetch` and state handling |
+| Charts | Hand-drawn SVG | No third-party library or CDN |
+| Tests | pytest | 15 API tests covering business rules and input checks |
+
+### Front-end details worth pointing out
+
+- **Accessibility:** a skip link, `aria-current` in the nav, `aria-live` toasts, labelled progress bars, native `<dialog>` for modals, visible focus rings, and keyboard support throughout.
+- **Responsive layout, dark mode and reduced motion:** CSS Grid, `prefers-color-scheme` and `prefers-reduced-motion`.
+- **Safe rendering:** every piece of data is HTML-escaped before it goes into the page.
+- **Error handling:** server-side errors appear right on the form, and buttons are disabled while a request is in flight.
+
+### Business rules the API enforces
+
+- A volunteer can only fill a shift on their own campus and team.
+- No one can be double-booked in the same service, and an inactive volunteer can't be scheduled.
+- Volunteer emails must be unique.
+- Attendance counts can't be negative or dated in the future, and saving them updates the existing record for that campus and date.
+
+## Run it
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+flask --app servehub run --debug
+```
+
+Then open http://127.0.0.1:5000. On first run the app creates `instance/servehub.sqlite3` with realistic demo data (3 campuses, about 120 volunteers, 8 weeks of attendance). To start over, delete that file.
+
+Run the tests with:
+
+```bash
+python -m pytest -q
+```
+
+## API
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/campuses`, `/api/teams` | Lookup lists |
+| GET | `/api/dashboard?campus_id=` | KPIs, attendance trend, fill rate by team |
+| GET | `/api/volunteers?campus_id=&team_id=&q=` | Search volunteers |
+| POST | `/api/volunteers` | Add a volunteer |
+| GET | `/api/shifts?campus_id=&status=open\|filled` | Upcoming shifts |
+| GET | `/api/shifts/<id>/candidates` | Volunteers eligible for a shift |
+| POST | `/api/shifts/<id>/assign`, `/unassign` | Fill or clear a shift |
+| POST | `/api/attendance` | Record weekend attendance (creates or updates) |
+
+## Ideas for next steps
+
+- Sign-in with roles (campus pastor, team lead, volunteer)
+- Email or SMS reminders before a volunteer's shift
+- Export attendance to CSV for finance and reporting
+- Kids check-in with printed name-tag labels

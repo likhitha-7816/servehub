@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ServeHub · Church Operations</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="brand"><span class="logo" aria-hidden="true">◆</span> ServeHub</div>
+    <nav aria-label="Main">
+      <a href="#dashboard" data-route="dashboard">Dashboard</a>
+      <a href="#schedule" data-route="schedule">Schedule</a>
+      <a href="#volunteers" data-route="volunteers">Volunteers</a>
+      <a href="#attendance" data-route="attendance">Attendance</a>
+    </nav>
+    <label class="campus-picker">
+      <span>Campus</span>
+      <select id="campus-filter"><option value="">All campuses</option></select>
+    </label>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <!-- Dashboard -->
+    <section id="view-dashboard" class="view" hidden>
+      <h1>Weekend overview</h1>
+      <div class="kpis" id="kpis"></div>
+      <div class="grid-2">
+        <article class="card">
+          <h2>In-person attendance, last 8 weekends</h2>
+          <div id="trend-chart" class="chart" role="img"></div>
+        </article>
+        <article class="card">
+          <h2>Upcoming shifts filled, by team</h2>
+          <div id="team-bars"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Schedule -->
+    <section id="view-schedule" class="view" hidden>
+      <div class="view-head">
+        <h1>Volunteer schedule</h1>
+        <div class="segmented" role="group" aria-label="Show shifts">
+          <button type="button" data-status="open" aria-pressed="true">Open</button>
+          <button type="button" data-status="" aria-pressed="false">All</button>
+          <button type="button" data-status="filled" aria-pressed="false">Filled</button>
+        </div>
+      </div>
+      <div id="schedule-list"></div>
+    </section>
+
+    <!-- Volunteers -->
+    <section id="view-volunteers" class="view" hidden>
+      <div class="view-head">
+        <h1>Volunteers</h1>
+        <button type="button" class="btn primary" id="add-volunteer-btn">Add volunteer</button>
+      </div>
+      <div class="filters">
+        <label>Search <input type="search" id="vol-search" placeholder="Name or email"></label>
+        <label>Team <select id="vol-team"><option value="">All teams</option></select></label>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Name</th><th>Email</th><th>Campus</th><th>Team</th><th>Status</th></tr></thead>
+          <tbody id="vol-rows"></tbody>
+        </table>
+      </div>
+      <p class="muted" id="vol-count"></p>
+    </section>
+
+    <!-- Attendance -->
+    <section id="view-attendance" class="view" hidden>
+      <h1>Record attendance</h1>
+      <form id="attendance-form" class="card form" novalidate>
+        <label>Campus <select name="campus_id" required></select></label>
+        <label>Service date <input type="date" name="service_date" required></label>
+        <label>Adults <input type="number" name="adults" min="0" required inputmode="numeric"></label>
+        <label>Kids <input type="number" name="kids" min="0" required inputmode="numeric"></label>
+        <label>Online viewers <input type="number" name="online" min="0" required inputmode="numeric"></label>
+        <p class="form-error" role="alert"></p>
+        <button class="btn primary" type="submit">Save attendance</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- Dialogs -->
+  <dialog id="assign-dialog" aria-labelledby="assign-title">
+    <form method="dialog" id="assign-form">
+      <h2 id="assign-title">Fill shift</h2>
+      <p id="assign-desc" class="muted"></p>
+      <label>Volunteer <select name="volunteer_id" required></select></label>
+      <p class="form-error" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" class="btn primary">Assign</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="volunteer-dialog" aria-labelledby="vol-title">
+    <form method="dialog" id="volunteer-form" novalidate>
+      <h2 id="vol-title">Add volunteer</h2>
+      <label>First name <input name="first_name" required autocomplete="given-name"></label>
+      <label>Last name <input name="last_name" required autocomplete="family-name"></label>
+      <label>Email <input name="email" type="email" required autocomplete="email"></label>
+      <label>Campus <select name="campus_id" required></select></label>
+      <label>Team <select name="team_id" required></select></label>
+      <p class="form-error" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}" type="module"></script>
+</body>
+</html>

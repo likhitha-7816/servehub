@@ -1,0 +1,275 @@
+// ServeHub front end: hash router, API client, and views. No framework, no build step.
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const fmt = new Intl.NumberFormat();
+const fmtDate = (iso, opts = { month: "short", day: "numeric" }) =>
+  new Date(iso + "T00:00:00").toLocaleDateString(undefined, opts);
+const fmtTime = (hhmm) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+};
+
+// ---------- API ----------
+async function api(path, { method = "GET", body } = {}) {
+  const res = await fetch(path, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  return data;
+}
+const qs = (params) => {
+  const p = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== "" && v != null));
+  return p.toString() ? `?${p}` : "";
+};
+
+// ---------- state ----------
+const state = {
+  campuses: [],
+  teams: [],
+  campusId: localStorage.getItem("campusId") || "",
+  shiftStatus: "open",
+};
+
+function toast(msg) {
+  const el = $("#toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+function fillSelect(select, items, { placeholder, value } = {}) {
+  select.innerHTML = (placeholder ? `<option value="">${esc(placeholder)}</option>` : "") +
+    items.map((i) => `<option value="${i.id}">${esc(i.name)}</option>`).join("");
+  if (value != null) select.value = value;
+}
+
+// ---------- router ----------
+const views = { dashboard: renderDashboard, schedule: renderSchedule, volunteers: renderVolunteers, attendance: renderAttendance };
+
+function route() {
+  const name = location.hash.slice(1) in views ? location.hash.slice(1) : "dashboard";
+  $$(".view").forEach((v) => (v.hidden = v.id !== `view-${name}`));
+  $$("nav a").forEach((a) => a.dataset.route === name ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  views[name]().catch((e) => toast(e.message));
+}
+
+// ---------- dashboard ----------
+async function renderDashboard() {
+  const d = await api(`/api/dashboard${qs({ campus_id: state.campusId })}`);
+  const latest = d.latest;
+  const delta = d.change_pct;
+  const deltaHtml = delta == null ? "" :
+    `<div class="delta ${delta >= 0 ? "up" : "down"}">${delta >= 0 ? "▲" : "▼"} ${Math.abs(delta)}% vs prior week</div>`;
+
+  $("#kpis").innerHTML = [
+    { label: `In person · ${latest ? fmtDate(latest.service_date) : "—"}`, value: latest ? fmt.format(latest.in_person) : "—", extra: deltaHtml },
+    { label: "Online viewers", value: latest ? fmt.format(latest.online) : "—" },
+    { label: "Active volunteers", value: fmt.format(d.active_volunteers) },
+    { label: "Open shifts (next 2 weeks)", value: fmt.format(d.open_shifts),
+      extra: d.fill_rate == null ? "" : `<div class="delta muted">${d.fill_rate}% filled</div>` },
+  ].map((k) => `<div class="card kpi"><div class="label">${esc(k.label)}</div><div class="value">${k.value}</div>${k.extra || ""}</div>`).join("");
+
+  drawTrend($("#trend-chart"), d.trend);
+
+  $("#team-bars").innerHTML = d.fill_by_team.length ? d.fill_by_team.map((t) => {
+    const pct = t.total ? Math.round((t.filled / t.total) * 100) : 0;
+    return `<div class="bar-row"><span>${esc(t.team)}</span>
+      <div class="bar" role="progressbar" aria-label="${esc(t.team)} shifts filled" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
+      <span class="pct">${t.filled}/${t.total}</span></div>`;
+  }).join("") : `<p class="empty">No upcoming shifts.</p>`;
+}
+
+function drawTrend(el, data) {
+  if (!data.length) { el.innerHTML = `<p class="empty">No attendance recorded yet.</p>`; return; }
+  const W = 560, H = 220, P = { t: 16, r: 16, b: 28, l: 48 };
+  const vals = data.map((d) => d.in_person);
+  const max = Math.max(...vals) * 1.1, min = Math.min(...vals) * 0.85;
+  const x = (i) => P.l + (i * (W - P.l - P.r)) / Math.max(data.length - 1, 1);
+  const y = (v) => H - P.b - ((v - min) / (max - min || 1)) * (H - P.t - P.b);
+  const pts = data.map((d, i) => `${x(i)},${y(d.in_person)}`);
+  const ticks = [min, (min + max) / 2, max];
+
+  el.setAttribute("aria-label", `In-person attendance from ${fmt.format(vals[0])} to ${fmt.format(vals.at(-1))} over ${data.length} weekends`);
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}">
+    ${ticks.map((t) => `<line class="axis" x1="${P.l}" x2="${W - P.r}" y1="${y(t)}" y2="${y(t)}"/>
+      <text x="${P.l - 8}" y="${y(t) + 4}" text-anchor="end">${fmt.format(Math.round(t / 10) * 10)}</text>`).join("")}
+    <polygon class="area" points="${P.l},${H - P.b} ${pts.join(" ")} ${x(data.length - 1)},${H - P.b}"/>
+    <polyline class="line" points="${pts.join(" ")}"/>
+    ${data.map((d, i) => `<circle class="dot" cx="${x(i)}" cy="${y(d.in_person)}" r="4"><title>${fmtDate(d.service_date)}: ${fmt.format(d.in_person)}</title></circle>
+      <text x="${x(i)}" y="${H - 8}" text-anchor="middle">${fmtDate(d.service_date)}</text>`).join("")}
+  </svg>`;
+}
+
+// ---------- schedule ----------
+async function renderSchedule() {
+  $$(".segmented button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.status === state.shiftStatus)));
+  const shifts = await api(`/api/shifts${qs({ campus_id: state.campusId, status: state.shiftStatus })}`);
+  const list = $("#schedule-list");
+  if (!shifts.length) { list.innerHTML = `<div class="card empty">Nothing here. Every shift is covered. 🎉</div>`; return; }
+
+  const groups = new Map();
+  for (const s of shifts) {
+    const key = `${s.service_date}|${s.start_time}|${s.campus}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(s);
+  }
+  list.innerHTML = [...groups].map(([key, items]) => {
+    const [d, t, campus] = key.split("|");
+    const open = items.filter((s) => !s.volunteer_id).length;
+    return `<article class="card service">
+      <h2><span>${fmtDate(d, { weekday: "short", month: "short", day: "numeric" })} · ${fmtTime(t)} · ${esc(campus)}</span>
+        <span class="muted">${open} open</span></h2>
+      <ul class="shift-list">${items.map((s) => `
+        <li class="shift">
+          <div><strong>${esc(s.role)}</strong><div class="team">${esc(s.team)}</div></div>
+          <div>${s.volunteer_id ? esc(s.volunteer) : `<span class="badge open">Open</span>`}</div>
+          <div>${s.volunteer_id
+            ? `<button class="btn small" data-unassign="${s.id}" aria-label="Remove ${esc(s.volunteer)} from ${esc(s.role)}">Remove</button>`
+            : `<button class="btn small primary" data-assign="${s.id}" data-desc="${esc(`${s.role} · ${s.team} · ${fmtDate(d)} ${fmtTime(t)} · ${campus}`)}">Fill</button>`}</div>
+        </li>`).join("")}
+      </ul></article>`;
+  }).join("");
+}
+
+async function openAssign(btn) {
+  const dlg = $("#assign-dialog");
+  const select = $("select", dlg);
+  $("#assign-desc").textContent = btn.dataset.desc;
+  $(".form-error", dlg).textContent = "";
+  const people = await api(`/api/shifts/${btn.dataset.assign}/candidates`);
+  fillSelect(select, people, { placeholder: people.length ? "Choose a volunteer" : "No one available on this team" });
+  select.disabled = !people.length;
+  $("button[type=submit]", dlg).disabled = !people.length;
+  dlg.dataset.shiftId = btn.dataset.assign;
+  dlg.showModal();
+}
+
+// ---------- volunteers ----------
+let searchTimer;
+async function renderVolunteers() {
+  const rows = await api(`/api/volunteers${qs({ campus_id: state.campusId, team_id: $("#vol-team").value, q: $("#vol-search").value.trim() })}`);
+  $("#vol-rows").innerHTML = rows.length ? rows.map((v) => `<tr>
+      <td>${esc(v.first_name)} ${esc(v.last_name)}</td><td>${esc(v.email)}</td>
+      <td>${esc(v.campus)}</td><td>${esc(v.team)}</td>
+      <td><span class="badge ${v.active ? "active" : "inactive"}">${v.active ? "Active" : "Inactive"}</span></td></tr>`).join("")
+    : `<tr><td colspan="5" class="empty">No volunteers match.</td></tr>`;
+  $("#vol-count").textContent = `${rows.length} volunteer${rows.length === 1 ? "" : "s"}`;
+}
+
+// ---------- attendance ----------
+async function renderAttendance() {
+  const form = $("#attendance-form");
+  fillSelect(form.campus_id, state.campuses, { placeholder: "Choose a campus", value: state.campusId });
+  const today = new Date();
+  const sunday = new Date(today); sunday.setDate(today.getDate() - today.getDay());
+  if (!form.service_date.value) form.service_date.value = sunday.toLocaleDateString("en-CA");
+  form.service_date.max = today.toLocaleDateString("en-CA");
+}
+
+// ---------- form helpers ----------
+async function submitForm(form, fn) {
+  const err = $(".form-error", form);
+  const btn = $("button[type=submit]", form);
+  err.textContent = "";
+  btn.disabled = true;
+  try { await fn(Object.fromEntries(new FormData(form))); }
+  catch (e) { err.textContent = e.message; }
+  finally { btn.disabled = false; }
+}
+
+// ---------- wiring ----------
+function wire() {
+  window.addEventListener("hashchange", route);
+
+  $("#campus-filter").addEventListener("change", (e) => {
+    state.campusId = e.target.value;
+    localStorage.setItem("campusId", state.campusId);
+    route();
+  });
+
+  $(".segmented").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    state.shiftStatus = b.dataset.status;
+    renderSchedule().catch((err) => toast(err.message));
+  });
+
+  $("#schedule-list").addEventListener("click", async (e) => {
+    const assign = e.target.closest("[data-assign]");
+    const unassign = e.target.closest("[data-unassign]");
+    try {
+      if (assign) await openAssign(assign);
+      if (unassign) {
+        await api(`/api/shifts/${unassign.dataset.unassign}/unassign`, { method: "POST" });
+        toast("Volunteer removed from shift");
+        await renderSchedule();
+      }
+    } catch (err) { toast(err.message); }
+  });
+
+  $("#assign-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const dlg = $("#assign-dialog");
+    submitForm(e.target, async ({ volunteer_id }) => {
+      if (!volunteer_id) throw new Error("Choose a volunteer");
+      await api(`/api/shifts/${dlg.dataset.shiftId}/assign`, { method: "POST", body: { volunteer_id: Number(volunteer_id) } });
+      dlg.close();
+      toast("Shift filled");
+      await renderSchedule();
+    });
+  });
+
+  $("#vol-search").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => renderVolunteers().catch((e) => toast(e.message)), 200); });
+  $("#vol-team").addEventListener("change", () => renderVolunteers().catch((e) => toast(e.message)));
+
+  $("#add-volunteer-btn").addEventListener("click", () => {
+    const dlg = $("#volunteer-dialog"), form = $("#volunteer-form");
+    form.reset();
+    $(".form-error", form).textContent = "";
+    fillSelect(form.campus_id, state.campuses, { placeholder: "Choose a campus", value: state.campusId });
+    fillSelect(form.team_id, state.teams, { placeholder: "Choose a team" });
+    dlg.showModal();
+  });
+
+  $("#volunteer-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    submitForm(e.target, async (data) => {
+      await api("/api/volunteers", { method: "POST", body: data });
+      $("#volunteer-dialog").close();
+      toast(`${data.first_name} added`);
+      await renderVolunteers();
+    });
+  });
+
+  $("#attendance-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    submitForm(e.target, async (data) => {
+      for (const k of ["campus_id", "adults", "kids", "online"]) {
+        if (data[k] === "") throw new Error("Please fill in every field");
+      }
+      await api("/api/attendance", { method: "POST", body: data });
+      toast("Attendance saved");
+      e.target.reset();
+      renderAttendance();
+    });
+  });
+
+  $$("dialog [data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
+}
+
+async function init() {
+  [state.campuses, state.teams] = await Promise.all([api("/api/campuses"), api("/api/teams")]);
+  fillSelect($("#campus-filter"), state.campuses, { placeholder: "All campuses", value: state.campusId });
+  if ($("#campus-filter").value !== state.campusId) state.campusId = "";
+  fillSelect($("#vol-team"), state.teams, { placeholder: "All teams" });
+  wire();
+  route();
+}
+
+init().catch((e) => toast(e.message));
