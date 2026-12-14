@@ -117,6 +117,22 @@ def seed_db(db, today: date):
                  cid, team_ids[team], 0 if rng.random() < 0.08 else 1),
             )
 
+    # Top up so every campus team has more active people than roles per service,
+    # which guarantees each open shift has at least one available volunteer.
+    for cid in campus_ids:
+        for team, roles in TEAMS.items():
+            have = db.execute(
+                "SELECT COUNT(*) FROM volunteers WHERE campus_id=? AND team_id=? AND active=1",
+                (cid, team_ids[team])).fetchone()[0]
+            for _ in range(len(roles) + 2 - have):
+                first, last = rng.choice(FIRST), rng.choice(LAST)
+                n += 1
+                db.execute(
+                    "INSERT INTO volunteers (first_name, last_name, email, campus_id, team_id)"
+                    " VALUES (?, ?, ?, ?, ?)",
+                    (first, last, f"{first.lower()}.{last.lower()}{n}@example.org",
+                     cid, team_ids[team]))
+
     # Attendance: last 8 Sundays per campus, gentle upward trend.
     sunday = last_sunday(today)
     for i, cid in enumerate(campus_ids):

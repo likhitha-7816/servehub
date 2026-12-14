@@ -118,3 +118,8 @@ def test_record_attendance_upserts(client):
 def test_record_attendance_validation(client, patch):
     body = {"campus_id": 1, "service_date": "2026-12-13", "adults": 1, "kids": 1, "online": 1, **patch}
     assert client.post("/api/attendance", json=body).status_code == 400
+
+
+def test_every_open_shift_has_a_candidate(client):
+    for s in client.get("/api/shifts?status=open").get_json():
+        assert client.get(f"/api/shifts/{s['id']}/candidates").get_json(), s

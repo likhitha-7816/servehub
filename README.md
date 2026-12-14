@@ -21,7 +21,7 @@ A campus picker in the header filters every page, and the app remembers your cho
 | Backend | Python 3, Flask, SQLite | A small JSON API with an app factory, so tests are easy to write |
 | Front end | Plain HTML, CSS and JavaScript modules | No build step; it shows a solid grasp of the DOM, `fetch` and state handling |
 | Charts | Hand-drawn SVG | No third-party library or CDN |
-| Tests | pytest | 15 API tests covering business rules and input checks |
+| Tests | pytest | 16 API tests covering business rules and input checks |
 
 ### Front-end details worth pointing out
 
