@@ -9,6 +9,8 @@ ServeHub is a small full-stack web app for the weekend operations work of a chur
 
 A campus picker in the header filters every page, and the app remembers your choice between visits.
 
+![ServeHub dashboard showing weekend attendance, an 8-week trend chart, and volunteer shifts filled by team](docs/dashboard.png)
+
 ## Tech
 
 | Layer | Choice | Why |
