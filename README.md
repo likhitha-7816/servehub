@@ -1,5 +1,8 @@
 # ServeHub: volunteer and attendance operations for a multi-campus church
 
+**Live demo:** https://servehub-cn8t.onrender.com  
+<sub>Hosted on Render's free plan: the first visit after a quiet spell can take up to a minute to wake up, and demo data resets on each restart.</sub>
+
 ServeHub is a small full-stack web app for the weekend operations work of a church with several campuses:
 
 - **Dashboard:** in-person and online attendance, the week-over-week change, an 8-week trend chart, and how many volunteer shifts are filled on each team.
