@@ -9,6 +9,9 @@ ServeHub is a small full-stack web app for the weekend operations work of a chur
 - **Schedule:** open shifts for the next two weekends. You fill a shift with one click, and you can only pick volunteers from the right campus and team who aren't already serving in that service.
 - **Volunteers:** a searchable directory with campus and team filters, plus an "Add volunteer" form that checks its input.
 - **Attendance:** a form for recording weekend counts. Saving again for the same date and campus updates the record instead of making a duplicate.
+- **Find Your Team:** a 5-question quiz for new volunteers. The server scores the answers, suggests their top 3 teams with the reasons and open shifts, and lets them join a team in one step.
+- **Campus Ready:** a Sunday-morning checklist each campus ticks off (doors, kids rooms, sound check, coffee, parking). Problems need a short note. An HQ view shows every campus as Ready, In progress, Problem or Not started, and refreshes itself every 15 seconds.
+- **Campus Status:** whether each campus is Open, Delayed, Closed or Online only this Sunday, with a message for the public and a full change history. Live severe-weather alerts for each campus city come from the free US National Weather Service.
 
 A campus picker in the header filters every page, and the app remembers your choice between visits.
 
@@ -21,7 +24,7 @@ A campus picker in the header filters every page, and the app remembers your cho
 | Backend | Python 3, Flask, SQLite | A small JSON API with an app factory, so tests are easy to write |
 | Front end | Plain HTML, CSS and JavaScript modules | No build step; it shows a solid grasp of the DOM, `fetch` and state handling |
 | Charts | Hand-drawn SVG | No third-party library or CDN |
-| Tests | pytest | 16 API tests covering business rules and input checks |
+| Tests | pytest | 60 tests covering business rules, input checks, and weather-service failures |
 
 ### Front-end details worth pointing out
 
@@ -36,6 +39,16 @@ A campus picker in the header filters every page, and the app remembers your cho
 - No one can be double-booked in the same service, and an inactive volunteer can't be scheduled.
 - Volunteer emails must be unique.
 - Attendance counts can't be negative or dated in the future, and saving them updates the existing record for that campus and date.
+
+### Code layout
+
+The original four pages live in `servehub/app.py`. Each newer module is its own Flask Blueprint in its own file, plugged into the app in a couple of lines:
+
+| File | Module |
+|---|---|
+| `servehub/matcher.py` | Find Your Team |
+| `servehub/checklist.py` | Campus Ready |
+| `servehub/status.py` | Campus Status and weather alerts |
 
 ## Run it
 
@@ -70,10 +83,18 @@ The live demo runs on [Render](https://render.com)'s free plan. [`render.yaml`](
 | GET | `/api/shifts/<id>/candidates` | Volunteers eligible for a shift |
 | POST | `/api/shifts/<id>/assign`, `/unassign` | Fill or clear a shift |
 | POST | `/api/attendance` | Record weekend attendance (creates or updates) |
+| GET | `/api/matcher/questions` | Quiz questions (scoring stays on the server) |
+| POST | `/api/matcher/results` | Score answers and return the top teams |
+| GET | `/api/checklist/overview` | Every campus's readiness for the coming Sunday |
+| GET | `/api/checklist/<campus_id>` | One campus's checklist |
+| POST | `/api/checklist/<campus_id>/items/<item_id>` | Mark an item done, report a problem, or undo |
+| GET | `/api/status` | Every campus's open/closed status, with weather alerts |
+| GET | `/api/status/<campus_id>/history` | Every status change for a campus this Sunday |
+| POST | `/api/status/<campus_id>` | Publish a new status |
 
 ## Ideas for next steps
 
 - Sign-in with roles (campus pastor, team lead, volunteer)
-- Email or SMS reminders before a volunteer's shift
+- Email or SMS reminders before a volunteer's shift, and alerts to HQ when a campus reports a problem or closes
 - Export attendance to CSV for finance and reporting
 - Kids check-in with printed name-tag labels

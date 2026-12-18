@@ -51,7 +51,7 @@ function fillSelect(select, items, { placeholder, value } = {}) {
 }
 
 // ---------- router ----------
-const views = { dashboard: renderDashboard, schedule: renderSchedule, volunteers: renderVolunteers, attendance: renderAttendance, match: renderMatch, ready: renderReady };
+const views = { dashboard: renderDashboard, schedule: renderSchedule, volunteers: renderVolunteers, attendance: renderAttendance, match: renderMatch, ready: renderReady, status: renderStatus };
 
 function route() {
   const name = location.hash.slice(1) in views ? location.hash.slice(1) : "dashboard";
@@ -400,6 +400,78 @@ function wireReady() {
   });
 }
 
+// ---------- Module 3: Weather & Closure Status (campus status) ----------
+// Everyone sees whether each campus is Open, Delayed, Closed or Online only this
+// Sunday, plus live weather alerts. Staff publish changes with the form below.
+const STATUS_LABEL = { open: "Open", delayed: "Delayed", closed: "Closed", online_only: "Online only" };
+
+async function renderStatus() {
+  const data = await api("/api/status");
+  $("#status-meta").textContent = fmtDate(data.service_date, { weekday: "long", month: "long", day: "numeric" });
+
+  const alerts = data.campuses.flatMap((c) => c.alerts.map((a) => ({ ...a, campus: c.campus })));
+  const banner = $("#weather-banner");
+  banner.className = `weather-banner ${alerts.length ? "alert" : data.weather_ok ? "calm" : "unknown"}`;
+  banner.innerHTML = alerts.length
+    ? `<strong>⚠ ${alerts.length} weather alert${alerts.length === 1 ? "" : "s"}</strong>` +
+      alerts.map((a) => `<div>${esc(a.campus)}: ${esc(a.event)}${a.ends ? ` until ${new Date(a.ends).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}` : ""}</div>`).join("")
+    : data.weather_ok
+      ? "☀ No active weather alerts for our campuses (National Weather Service)."
+      : "Weather alerts are unavailable right now. Check local news before you travel.";
+
+  $("#status-cards").innerHTML = data.campuses.map((c) => `
+    <article class="card status-card ${c.status}">
+      <div class="status-head">
+        <div><h2>${esc(c.campus)}</h2><span class="muted">${esc(c.city)}</span></div>
+        <span class="status-badge ${c.status}">${STATUS_LABEL[c.status]}</span>
+      </div>
+      ${c.status === "delayed" && c.new_time ? `<p class="new-time">Starts at ${fmtTime(c.new_time)}</p>` : ""}
+      ${c.message ? `<p>${esc(c.message)}</p>` : `<p class="muted">Services are running as normal.</p>`}
+      ${c.alerts.map((a) => `<p class="issue">⚠ ${esc(a.event)}</p>`).join("")}
+      ${c.updated_at ? `<p class="muted small">Updated by ${esc(c.updated_by)} · ${new Date(c.updated_at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}</p>` : ""}
+      ${c.updated_at ? `<details data-history="${c.campus_id}"><summary>Change history</summary><ol class="history"></ol></details>` : ""}
+    </article>`).join("");
+
+  const form = $("#status-form");
+  if (!form.campus_id.options.length) {
+    fillSelect(form.campus_id, state.campuses, { placeholder: "Choose a campus", value: state.campusId });
+    form.updated_by.value = localStorage.getItem("readyName") || "";
+  }
+}
+
+function wireStatus() {
+  // Load a campus's history the first time someone opens it.
+  $("#status-cards").addEventListener("toggle", async (e) => {
+    const box = e.target.closest("[data-history]");
+    if (!box || !box.open) return;
+    try {
+      const rows = await api(`/api/status/${box.dataset.history}/history`);
+      $(".history", box).innerHTML = rows.map((r) => `<li>
+        <strong>${STATUS_LABEL[r.status]}${r.new_time ? ` (${fmtTime(r.new_time)})` : ""}</strong>
+        · ${esc(r.updated_by)} · ${new Date(r.updated_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+        ${r.message ? `<div class="muted">${esc(r.message)}</div>` : ""}</li>`).join("");
+    } catch (err) { toast(err.message); }
+  }, true);
+
+  // The new-time box only matters for "Delayed".
+  $("#status-form").addEventListener("change", (e) => {
+    if (e.target.name === "status") $("#new-time-field").hidden = e.target.value !== "delayed";
+  });
+
+  $("#status-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    submitForm(e.target, async (data) => {
+      if (!data.campus_id) throw new Error("Choose a campus");
+      await api(`/api/status/${data.campus_id}`, { method: "POST", body: data });
+      localStorage.setItem("readyName", data.updated_by.trim());
+      const campus = state.campuses.find((c) => String(c.id) === data.campus_id)?.name;
+      toast(`${campus} is now ${STATUS_LABEL[data.status]}`);
+      e.target.message.value = "";
+      await renderStatus();
+    });
+  });
+}
+
 // ---------- form helpers ----------
 async function submitForm(form, fn) {
   const err = $(".form-error", form);
@@ -490,6 +562,7 @@ function wire() {
   $$("dialog [data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
   wireMatch();
   wireReady();
+  wireStatus();
 }
 
 async function init() {

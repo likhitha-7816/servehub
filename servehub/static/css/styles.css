@@ -39,9 +39,10 @@ h2 { font-size: 1rem; margin: 0 0 .75rem; color: var(--muted); font-weight: 600;
 }
 .brand { font-weight: 700; font-size: 1.1rem; }
 .logo { color: var(--accent); }
-nav { display: flex; gap: .25rem; flex: 1; }
+nav { display: flex; gap: .25rem; flex: 1; min-width: 0; overflow-x: auto; }
 nav a {
   padding: .45rem .8rem; border-radius: 8px; text-decoration: none; color: var(--muted); font-weight: 500;
+  white-space: nowrap;
 }
 nav a:hover { background: var(--bg); color: var(--text); }
 nav a[aria-current="page"] { background: var(--accent); color: var(--accent-ink); }
@@ -58,7 +59,9 @@ main { max-width: 1100px; margin: 0 auto; padding: 1.5rem; outline: none; }
 .kpi .delta { font-size: .85rem; margin-top: .25rem; }
 .up { color: var(--good); } .down { color: var(--bad); }
 .grid-2 { display: grid; grid-template-columns: 3fr 2fr; gap: 1rem; }
-@media (max-width: 800px) { .grid-2 { grid-template-columns: 1fr; } nav { order: 3; flex-basis: 100%; overflow-x: auto; } }
+@media (max-width: 800px) { .grid-2 { grid-template-columns: 1fr; } }
+/* With 7 pages the links need their own row on all but wide screens: brand and campus picker on top, links below. */
+@media (max-width: 1250px) { nav { order: 3; flex-basis: 100%; } .campus-picker { margin-left: auto; } }
 
 .chart svg { width: 100%; height: auto; display: block; }
 .chart .axis { stroke: var(--border); }
@@ -192,3 +195,32 @@ textarea {
   border: 1px solid var(--border); border-radius: 8px; padding: .5rem .6rem;
 }
 textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- Module 3: Weather & Closure Status ---------- */
+#view-status h2 { color: var(--text); }
+.weather-banner { padding: .8rem 1rem; border-radius: var(--radius); margin-bottom: 1rem; border: 1px solid var(--border); background: var(--surface); }
+.weather-banner.alert { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--surface)); }
+.weather-banner.calm { color: var(--muted); }
+.weather-banner.unknown { border-color: var(--warn); }
+.status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+.status-card { display: grid; gap: .5rem; align-content: start; border-top: 5px solid var(--good); }
+.status-card.delayed { border-top-color: var(--warn); }
+.status-card.closed { border-top-color: var(--bad); }
+.status-card.online_only { border-top-color: var(--accent); }
+.status-card p { margin: 0; }
+.status-head { display: flex; justify-content: space-between; align-items: start; gap: .5rem; }
+.status-head h2 { margin: 0; font-size: 1.1rem; }
+.status-badge { padding: .25rem .7rem; border-radius: 99px; font-weight: 700; font-size: .85rem; white-space: nowrap; }
+.status-badge.open { background: color-mix(in srgb, var(--good) 18%, transparent); color: var(--good); }
+.status-badge.delayed { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+.status-badge.closed { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); }
+.status-badge.online_only { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+.new-time { font-size: 1.4rem; font-weight: 700; }
+.history { margin: .5rem 0 0; padding-left: 1.2rem; display: grid; gap: .4rem; font-size: .9rem; }
+details summary { cursor: pointer; color: var(--accent); font-size: .9rem; }
+.status-form { max-width: 520px; }
+.status-form h2 { margin: 0; }
+.status-choice { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; }
+.status-choice legend { font-size: .9rem; font-weight: 500; margin-bottom: .4rem; }
+.status-choice label { flex-direction: row; align-items: center; gap: .4rem; font-weight: 400; }
+.status-choice input { min-width: 0; accent-color: var(--accent); }

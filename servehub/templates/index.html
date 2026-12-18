@@ -17,6 +17,7 @@
       <a href="#attendance" data-route="attendance">Attendance</a>
       <a href="#match" data-route="match">Find Your Team</a>
       <a href="#ready" data-route="ready">Campus Ready</a>
+      <a href="#status" data-route="status">Campus Status</a>
     </nav>
     <label class="campus-picker">
       <span>Campus</span>
@@ -143,6 +144,35 @@
         </div>
         <div id="ready-items"></div>
       </article>
+    </section>
+
+    <!-- Module 3: Weather & Closure Status -->
+    <section id="view-status" class="view" hidden>
+      <div class="view-head">
+        <h1>Campus status</h1>
+        <p class="muted" id="status-meta"></p>
+      </div>
+      <div id="weather-banner" class="weather-banner" role="status"></div>
+      <div id="status-cards" class="status-grid"></div>
+
+      <form id="status-form" class="card form status-form" novalidate>
+        <h2>Update a campus <span class="muted">(staff)</span></h2>
+        <label>Campus <select name="campus_id" required></select></label>
+        <fieldset class="status-choice">
+          <legend>Status</legend>
+          <label><input type="radio" name="status" value="open" checked> Open</label>
+          <label><input type="radio" name="status" value="delayed"> Delayed</label>
+          <label><input type="radio" name="status" value="closed"> Closed</label>
+          <label><input type="radio" name="status" value="online_only"> Online only</label>
+        </fieldset>
+        <label id="new-time-field" hidden>New start time <input type="time" name="new_time"></label>
+        <label>Message for everyone
+          <textarea name="message" rows="2" placeholder="e.g. Roads are icy. Join us online at 9:00 and 11:00."></textarea>
+        </label>
+        <label>Your name <input name="updated_by" autocomplete="name"></label>
+        <p class="form-error" role="alert"></p>
+        <button class="btn primary" type="submit">Publish status</button>
+      </form>
     </section>
   </main>
 

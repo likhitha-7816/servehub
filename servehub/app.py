@@ -63,6 +63,11 @@ def create_app(test_config=None):
     with app.app_context():
         checklist.init_tables(get_db(), _today())
 
+    from . import status
+    app.register_blueprint(status.bp)
+    with app.app_context():
+        status.init_tables(get_db(), _today())
+
     @app.get("/")
     def index():
         return render_template("index.html")
