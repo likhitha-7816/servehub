@@ -58,6 +58,11 @@ def create_app(test_config=None):
     from .matcher import bp as matcher_bp
     app.register_blueprint(matcher_bp)
 
+    from . import checklist
+    app.register_blueprint(checklist.bp)
+    with app.app_context():
+        checklist.init_tables(get_db(), _today())
+
     @app.get("/")
     def index():
         return render_template("index.html")

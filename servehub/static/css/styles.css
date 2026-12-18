@@ -155,3 +155,40 @@ dialog h2 { color: var(--text); font-size: 1.15rem; margin: 0; }
 #quiz-results { scroll-margin-top: 5rem; }  /* don't hide under the sticky header */
 #join-form h2 { color: var(--text); }
 @media (prefers-reduced-motion: reduce) { .quiz-progress > span { transition: none; } }
+
+/* ---------- Module 2: Sunday Readiness Checklist ---------- */
+#view-ready h2 { color: var(--text); }
+.ready-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+.ready-card {
+  display: grid; gap: .5rem; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  border-left: 5px solid var(--border);
+}
+.ready-card:hover { border-color: var(--accent); }
+.ready-card.selected { box-shadow: 0 0 0 2px var(--accent), var(--shadow); }
+.ready-card.ready { border-left-color: var(--good); }
+.ready-card.in_progress { border-left-color: var(--warn); }
+.ready-card.problem { border-left-color: var(--bad); }
+.ready-card strong { font-size: 1.1rem; }
+.status-pill { justify-self: start; padding: .15rem .6rem; border-radius: 99px; font-size: .78rem; font-weight: 700; }
+.status-pill.ready { background: color-mix(in srgb, var(--good) 18%, transparent); color: var(--good); }
+.status-pill.in_progress { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+.status-pill.problem { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); }
+.status-pill.not_started { background: var(--bg); color: var(--muted); }
+.issue { display: block; color: var(--bad); font-size: .88rem; }
+.small { display: block; font-size: .8rem; }
+
+.ready-name { display: flex; flex-direction: column; gap: .3rem; font-size: .85rem; color: var(--muted); }
+.ready-area { border: 0; padding: 0; margin: 0 0 1rem; }
+.ready-area legend { font-weight: 700; color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; margin-bottom: .3rem; }
+.ready-item {
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;
+  padding: .7rem 0; border-top: 1px solid var(--border);
+}
+.ready-item.done .ready-label { color: var(--muted); text-decoration: line-through; }
+.ready-actions { display: flex; gap: .4rem; }
+.btn.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+textarea {
+  font: inherit; color: var(--text); background: var(--surface); resize: vertical;
+  border: 1px solid var(--border); border-radius: 8px; padding: .5rem .6rem;
+}
+textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

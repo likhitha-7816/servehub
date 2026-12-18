@@ -16,6 +16,7 @@
       <a href="#volunteers" data-route="volunteers">Volunteers</a>
       <a href="#attendance" data-route="attendance">Attendance</a>
       <a href="#match" data-route="match">Find Your Team</a>
+      <a href="#ready" data-route="ready">Campus Ready</a>
     </nav>
     <label class="campus-picker">
       <span>Campus</span>
@@ -122,6 +123,27 @@
         <button type="button" class="btn" id="quiz-restart">Take the quiz again</button>
       </div>
     </section>
+
+    <!-- Module 2: Sunday Readiness Checklist -->
+    <section id="view-ready" class="view" hidden>
+      <div class="view-head">
+        <h1>Campus ready</h1>
+        <p class="muted" id="ready-meta" aria-live="polite"></p>
+      </div>
+
+      <h2>All campuses</h2>
+      <div id="ready-overview" class="ready-grid"></div>
+
+      <article id="ready-campus" class="card" hidden>
+        <div class="view-head">
+          <h2 id="ready-campus-title"></h2>
+          <label class="ready-name">Your name
+            <input id="ready-name" placeholder="So HQ knows who checked it" autocomplete="name">
+          </label>
+        </div>
+        <div id="ready-items"></div>
+      </article>
+    </section>
   </main>
 
   <!-- Dialogs -->
@@ -150,6 +172,19 @@
       <div class="actions">
         <button type="button" class="btn" data-close>Cancel</button>
         <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="issue-dialog" aria-labelledby="issue-title">
+    <form method="dialog" id="issue-form">
+      <h2 id="issue-title">Report a problem</h2>
+      <p id="issue-item" class="muted"></p>
+      <label>What's wrong? <textarea name="note" rows="3" required placeholder="e.g. Stream encoder won't connect"></textarea></label>
+      <p class="form-error" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" class="btn primary">Report problem</button>
       </div>
     </form>
   </dialog>

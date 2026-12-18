@@ -51,11 +51,12 @@ function fillSelect(select, items, { placeholder, value } = {}) {
 }
 
 // ---------- router ----------
-const views = { dashboard: renderDashboard, schedule: renderSchedule, volunteers: renderVolunteers, attendance: renderAttendance, match: renderMatch };
+const views = { dashboard: renderDashboard, schedule: renderSchedule, volunteers: renderVolunteers, attendance: renderAttendance, match: renderMatch, ready: renderReady };
 
 function route() {
   const name = location.hash.slice(1) in views ? location.hash.slice(1) : "dashboard";
   $$(".view").forEach((v) => (v.hidden = v.id !== `view-${name}`));
+  if (name !== "ready") stopReadyRefresh();  // only refresh Campus Ready while it's on screen
   $$("nav a").forEach((a) => a.dataset.route === name ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   views[name]().catch((e) => toast(e.message));
 }
@@ -268,6 +269,137 @@ function wireMatch() {
   });
 }
 
+// ---------- Module 2: Sunday Readiness Checklist (campus ready) ----------
+// HQ sees every campus; one campus's checklist opens below. The page refreshes
+// itself every 15 seconds so HQ sees other campuses' updates without reloading.
+const ready = { campusId: null, timer: null, date: null, items: [] };
+const STATUS_TEXT = { ready: "Ready", in_progress: "In progress", problem: "Problem", not_started: "Not started" };
+
+async function renderReady() {
+  ready.campusId = ready.campusId || state.campusId || null;
+  $("#ready-name").value = localStorage.getItem("readyName") || "";
+  await refreshReady();
+  stopReadyRefresh();
+  ready.timer = setInterval(() => refreshReady().catch(() => {}), 15000);
+}
+
+function stopReadyRefresh() {
+  clearInterval(ready.timer);
+  ready.timer = null;
+}
+
+// Redraw only when something changed, so the 15-second refresh doesn't swallow
+// a tap or move keyboard focus while someone is using the checklist.
+function setHTMLIfChanged(el, html) {
+  if (el._lastHTML === html) return;
+  el.innerHTML = html;
+  el._lastHTML = html;
+}
+
+async function refreshReady() {
+  const o = await api("/api/checklist/overview");
+  ready.date = o.service_date;
+  const readyCount = o.campuses.filter((c) => c.status === "ready").length;
+  const now = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
+  $("#ready-meta").textContent =
+    `${fmtDate(o.service_date, { weekday: "long", month: "long", day: "numeric" })} · ` +
+    `${readyCount} of ${o.campuses.length} campuses ready · updated ${now}`;
+  setHTMLIfChanged($("#ready-overview"), o.campuses.map((c) => {
+    const pct = c.total ? Math.round((c.done / c.total) * 100) : 0;
+    const selected = String(c.campus_id) === String(ready.campusId);
+    const last = c.last_update ? ` · last update ${fmtTime(c.last_update.slice(11, 16))}` : "";
+    return `<button type="button" class="card ready-card ${c.status} ${selected ? "selected" : ""}"
+        data-campus="${c.campus_id}" aria-pressed="${selected}">
+      <span class="status-pill ${c.status}">${STATUS_TEXT[c.status]}</span>
+      <strong>${esc(c.campus)}</strong>
+      <div class="bar" role="progressbar" aria-label="${esc(c.campus)} checklist progress" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
+      <span class="muted">${c.done} of ${c.total} done${last}</span>
+      ${c.issues.map((i) => `<span class="issue">⚠ ${esc(i.label)}: ${esc(i.note)}</span>`).join("")}
+    </button>`;
+  }).join(""));
+  if (ready.campusId) await renderCampusChecklist();
+}
+
+async function renderCampusChecklist() {
+  const data = await api(`/api/checklist/${ready.campusId}`);
+  ready.items = data.items;
+  $("#ready-campus").hidden = false;
+  $("#ready-campus-title").textContent = `${data.campus} checklist`;
+  const areas = [...new Set(data.items.map((i) => i.area))];
+  setHTMLIfChanged($("#ready-items"), areas.map((area) => `
+    <fieldset class="ready-area">
+      <legend>${esc(area)}</legend>
+      ${data.items.filter((i) => i.area === area).map(itemRow).join("")}
+    </fieldset>`).join(""));
+}
+
+function itemRow(i) {
+  const who = i.updated_by
+    ? `<span class="muted small">${i.status === "done" ? "Checked" : "Reported"} by ${esc(i.updated_by)}</span>` : "";
+  const undo = i.status !== "pending"
+    ? `<button type="button" class="btn small" data-item="${i.id}" data-status="pending" aria-label="Undo ${esc(i.label)}">Undo</button>` : "";
+  return `
+    <div class="ready-item ${i.status}">
+      <div>
+        <span class="ready-label">${esc(i.label)}</span>
+        ${i.status === "issue" ? `<span class="issue">⚠ ${esc(i.note)}</span>` : ""}
+        ${who}
+      </div>
+      <div class="ready-actions" role="group" aria-label="${esc(i.label)}">
+        <button type="button" class="btn small ${i.status === "done" ? "primary" : ""}" data-item="${i.id}" data-status="done" aria-pressed="${i.status === "done"}">✓ Done</button>
+        <button type="button" class="btn small ${i.status === "issue" ? "danger" : ""}" data-item="${i.id}" data-status="issue" aria-pressed="${i.status === "issue"}">⚠ Problem</button>
+        ${undo}
+      </div>
+    </div>`;
+}
+
+async function setItem(itemId, status, note) {
+  await api(`/api/checklist/${ready.campusId}/items/${itemId}`, {
+    method: "POST",
+    body: { status, note, updated_by: $("#ready-name").value.trim() },
+  });
+  await refreshReady();
+}
+
+function wireReady() {
+  $("#ready-overview").addEventListener("click", (e) => {
+    const card = e.target.closest("[data-campus]");
+    if (!card) return;
+    ready.campusId = card.dataset.campus;
+    refreshReady()
+      .then(() => $("#ready-campus").scrollIntoView({ behavior: "smooth", block: "start" }))
+      .catch((err) => toast(err.message));
+  });
+
+  $("#ready-name").addEventListener("change", (e) => localStorage.setItem("readyName", e.target.value.trim()));
+
+  $("#ready-items").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-item]");
+    if (!btn) return;
+    if (btn.dataset.status === "issue") {
+      const dlg = $("#issue-dialog");
+      const item = ready.items.find((i) => String(i.id) === btn.dataset.item);
+      dlg.dataset.item = btn.dataset.item;
+      $("#issue-item").textContent = item ? item.label : "";
+      $("#issue-form").reset();
+      $(".form-error", dlg).textContent = "";
+      dlg.showModal();
+      return;
+    }
+    setItem(btn.dataset.item, btn.dataset.status).catch((err) => toast(err.message));
+  });
+
+  $("#issue-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const dlg = $("#issue-dialog");
+    submitForm(e.target, async ({ note }) => {
+      await setItem(dlg.dataset.item, "issue", note);
+      dlg.close();
+      toast("Problem reported. HQ can see it now.");
+    });
+  });
+}
+
 // ---------- form helpers ----------
 async function submitForm(form, fn) {
   const err = $(".form-error", form);
@@ -357,6 +489,7 @@ function wire() {
 
   $$("dialog [data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
   wireMatch();
+  wireReady();
 }
 
 async function init() {
