@@ -51,7 +51,7 @@ function fillSelect(select, items, { placeholder, value } = {}) {
 }
 
 // ---------- router ----------
-const views = { dashboard: renderDashboard, schedule: renderSchedule, volunteers: renderVolunteers, attendance: renderAttendance };
+const views = { dashboard: renderDashboard, schedule: renderSchedule, volunteers: renderVolunteers, attendance: renderAttendance, match: renderMatch };
 
 function route() {
   const name = location.hash.slice(1) in views ? location.hash.slice(1) : "dashboard";
@@ -173,6 +173,101 @@ async function renderAttendance() {
   form.service_date.max = today.toLocaleDateString("en-CA");
 }
 
+// ---------- Module 1: Serve Matcher (find your team) ----------
+// The quiz lives in the browser; scoring happens on the server (servehub/matcher.py).
+const quiz = { questions: [], step: 0, answers: {} };
+
+async function renderMatch() {
+  if (!quiz.questions.length) quiz.questions = await api("/api/matcher/questions");
+  if ($("#quiz-results").hidden) showQuestion();
+}
+
+function showQuestion() {
+  const q = quiz.questions[quiz.step];
+  const total = quiz.questions.length;
+  const bar = $(".quiz-progress");
+  bar.setAttribute("aria-valuenow", String(quiz.step));
+  bar.setAttribute("aria-valuemax", String(total));
+  $("span", bar).style.width = `${(quiz.step / total) * 100}%`;
+  $(".quiz-step").textContent = `Question ${quiz.step + 1} of ${total}`;
+  $(".quiz-question").textContent = q.text;
+  $(".quiz-options").innerHTML = q.options.map((o) => `
+    <label class="quiz-option">
+      <input type="radio" name="quiz-${q.id}" value="${esc(o.id)}" ${quiz.answers[q.id] === o.id ? "checked" : ""}>
+      <span>${esc(o.label)}</span>
+    </label>`).join("");
+  $("#quiz-back").disabled = quiz.step === 0;
+  $("#quiz-next").disabled = !quiz.answers[q.id];
+  $("#quiz-next").textContent = quiz.step === total - 1 ? "See my matches" : "Next";
+}
+
+async function showResults() {
+  const matches = await api("/api/matcher/results", {
+    method: "POST",
+    body: { answers: quiz.answers, campus_id: state.campusId ? Number(state.campusId) : null },
+  });
+  $("#quiz").hidden = true;
+  $("#quiz-results").hidden = false;
+  $("#join-form").hidden = true;
+  const where = state.campusId ? `at ${state.campuses.find((c) => String(c.id) === state.campusId)?.name}` : "across all campuses";
+  $("#match-cards").innerHTML = matches.map((m, i) => `
+    <article class="card match-card ${i === 0 ? "best" : ""}">
+      ${i === 0 ? `<span class="badge active">Best match</span>` : ""}
+      <h3>${esc(m.team)}</h3>
+      <div class="bar" role="progressbar" aria-label="${esc(m.team)} match" aria-valuenow="${m.percent}" aria-valuemin="0" aria-valuemax="100"><span style="width:${m.percent}%"></span></div>
+      <p class="match-pct">${m.percent}% match</p>
+      ${m.reasons.length ? `<ul class="reasons">${m.reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>` : ""}
+      <p class="muted">${m.open_shifts} open shift${m.open_shifts === 1 ? "" : "s"} ${where}</p>
+      <button type="button" class="btn ${i === 0 ? "primary" : ""}" data-join="${m.team_id}" data-team="${esc(m.team)}">Join ${esc(m.team)}</button>
+    </article>`).join("");
+  $("#quiz-results").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function restartQuiz() {
+  quiz.step = 0;
+  quiz.answers = {};
+  $("#quiz").hidden = false;
+  $("#quiz-results").hidden = true;
+  showQuestion();
+}
+
+function wireMatch() {
+  $(".quiz-options").addEventListener("change", (e) => {
+    quiz.answers[quiz.questions[quiz.step].id] = e.target.value;
+    $("#quiz-next").disabled = false;
+  });
+  $("#quiz-back").addEventListener("click", () => { quiz.step -= 1; showQuestion(); });
+  $("#quiz-next").addEventListener("click", () => {
+    if (quiz.step < quiz.questions.length - 1) { quiz.step += 1; showQuestion(); }
+    else showResults().catch((e) => toast(e.message));
+  });
+  $("#quiz-restart").addEventListener("click", restartQuiz);
+
+  // "Join <team>": open the sign-up form with that team picked.
+  $("#match-cards").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-join]");
+    if (!btn) return;
+    const form = $("#join-form");
+    form.reset();
+    $(".form-error", form).textContent = "";
+    form.team_id.value = btn.dataset.join;
+    $("#join-title").textContent = `Join the ${btn.dataset.team} team`;
+    fillSelect(form.campus_id, state.campuses, { placeholder: "Choose a campus", value: state.campusId });
+    form.hidden = false;
+    form.first_name.focus();
+  });
+
+  // Joining reuses the same volunteers API the Volunteers page uses.
+  $("#join-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    submitForm(e.target, async (data) => {
+      await api("/api/volunteers", { method: "POST", body: data });
+      toast(`Welcome to the team, ${data.first_name}! Pick a shift on the Schedule page.`);
+      e.target.hidden = true;
+    });
+  });
+}
+
 // ---------- form helpers ----------
 async function submitForm(form, fn) {
   const err = $(".form-error", form);
@@ -261,6 +356,7 @@ function wire() {
   });
 
   $$("dialog [data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
+  wireMatch();
 }
 
 async function init() {

@@ -54,6 +54,10 @@ def create_app(test_config=None):
     def handle_api_error(err):
         return jsonify(error=err.message), err.status
 
+    # Each extra module lives in its own file and plugs in here.
+    from .matcher import bp as matcher_bp
+    app.register_blueprint(matcher_bp)
+
     @app.get("/")
     def index():
         return render_template("index.html")
