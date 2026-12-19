@@ -123,3 +123,10 @@ def test_record_attendance_validation(client, patch):
 def test_every_open_shift_has_a_candidate(client):
     for s in client.get("/api/shifts?status=open").get_json():
         assert client.get(f"/api/shifts/{s['id']}/candidates").get_json(), s
+def test_attendance_csv(client):
+    res = client.get("/api/attendance.csv")
+    assert res.status_code == 200
+    assert res.mimetype == "text/csv"
+    lines = res.get_data(as_text=True).splitlines()
+    assert lines[0] == "Date,Campus,Adults,Kids,Online"
+    assert len(lines) > 1

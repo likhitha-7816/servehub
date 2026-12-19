@@ -1,10 +1,12 @@
 """ServeHub: volunteer scheduling and attendance dashboard for a multi-campus church."""
+import csv
+import io 
 import os
 import re
 import sqlite3
 from datetime import date
 
-from flask import Flask, current_app, jsonify, render_template, request
+from flask import Flask, Response, current_app, jsonify, render_template, request
 
 from . import db as dbmod
 from .db import get_db
@@ -276,6 +278,19 @@ def create_app(test_config=None):
             (campus_id, service_date.isoformat(), counts["adults"], counts["kids"], counts["online"]))
         db.commit()
         return jsonify(ok=True), 201
+    @app.get("/api/attendance.csv")
+    def attendance_csv():
+        rows = get_db().execute(
+            """SELECT a.service_date, c.name AS campus, a.adults, a.kids, a.online
+               FROM attendance a JOIN campuses c ON c.id = a.campus_id
+               ORDER BY a.service_date DESC, c.name""").fetchall()
+        out = io.StringIO()
+        writer = csv.writer(out)
+        writer.writerow(["Date", "Campus", "Adults", "Kids", "Online"])
+        for r in rows:
+            writer.writerow([r["service_date"], r["campus"], r["adults"], r["kids"], r["online"]])
+        return Response(out.getvalue(), mimetype="text/csv",
+                        headers={"Content-Disposition": "attachment; filename=attendance.csv"})
 
     return app
 
