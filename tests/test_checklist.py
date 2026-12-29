@@ -4,7 +4,9 @@ from datetime import date
 import pytest
 
 from servehub import create_app
-from servehub.checklist import ITEMS, campus_status, upcoming_sunday
+from servehub.db.seed import CHECKLIST_ITEMS as ITEMS
+from servehub.helpers import upcoming_sunday
+from servehub.routes.checklist import campus_status
 
 SUNDAY = "2026-12-13"
 

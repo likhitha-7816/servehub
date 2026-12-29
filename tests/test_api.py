@@ -130,3 +130,28 @@ def test_attendance_csv(client):
     lines = res.get_data(as_text=True).splitlines()
     assert lines[0] == "Date,Campus,Adults,Kids,Online"
     assert len(lines) > 1
+
+
+def test_schedule_never_runs_out(client):
+    """Weeks later, with the same running app, the next two Sundays still have shifts."""
+    before = client.get("/api/shifts").get_json()
+    client.application.config["TODAY"] = date(2026, 12, 29)
+
+    later = client.get("/api/shifts").get_json()
+    assert {s["service_date"] for s in later} == {"2027-01-03", "2027-01-10"}
+    assert client.get("/api/dashboard").get_json()["open_shifts"] > 0
+    assert len(client.get("/api/shifts").get_json()) == len(later)  # asking again adds nothing
+
+    client.application.config["TODAY"] = TODAY
+    assert client.get("/api/shifts").get_json()[:len(before)] == before  # old shifts untouched
+
+
+def test_new_sunday_does_not_change_existing_assignments(client):
+    shift = first_open_shift(client)
+    vid = client.get(f"/api/shifts/{shift['id']}/candidates").get_json()[0]["id"]
+    client.post(f"/api/shifts/{shift['id']}/assign", json={"volunteer_id": vid})
+
+    client.application.config["TODAY"] = date(2026, 12, 20)  # one Sunday later
+    shifts = {s["id"]: s for s in client.get("/api/shifts").get_json()}
+    assert {s["service_date"] for s in shifts.values()} == {"2026-12-20", "2026-12-27", "2027-01-03"}
+    assert shifts[shift["id"]]["volunteer_id"] == vid

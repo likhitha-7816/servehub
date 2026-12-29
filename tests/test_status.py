@@ -6,7 +6,8 @@ from datetime import date
 
 import pytest
 
-from servehub import create_app, status
+from servehub import create_app
+from servehub.routes import status
 
 ICE = [{"event": "Winter Storm Warning", "headline": "Ice expected", "severity": "Severe", "ends": None}]
 

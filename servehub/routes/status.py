@@ -8,28 +8,14 @@ import json
 import re
 import time
 import urllib.request
-from datetime import date, datetime
+from datetime import datetime
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, current_app, jsonify
 
-from .app import ApiError, _json, _today
-from .checklist import upcoming_sunday
-from .db import get_db
+from ..db import get_db
+from ..helpers import ApiError, json_body, sunday_arg, today
 
 bp = Blueprint("status", __name__, url_prefix="/api/status")
-
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS campus_status_updates (
-    id INTEGER PRIMARY KEY,
-    campus_id INTEGER NOT NULL REFERENCES campuses(id),
-    service_date TEXT NOT NULL,
-    status TEXT NOT NULL CHECK (status IN ('open', 'delayed', 'closed', 'online_only')),
-    message TEXT,
-    new_time TEXT,
-    updated_by TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-);
-"""
 
 STATUSES = ("open", "delayed", "closed", "online_only")
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -44,22 +30,6 @@ CITY_POINTS = {
 ALERTS_URL = "https://api.weather.gov/alerts/active?point={lat},{lon}"
 CACHE_SECONDS = 300
 _alert_cache = {}  # city -> (fetched_at, alerts)
-
-
-def init_tables(db, today):
-    """Create this module's table, plus one demo update so the page isn't all "Open"."""
-    db.executescript(SCHEMA)
-    if db.execute("SELECT COUNT(*) FROM campus_status_updates").fetchone()[0] == 0:
-        riverside = db.execute("SELECT id FROM campuses WHERE name = 'Riverside Campus'").fetchone()
-        if riverside:
-            db.execute(
-                """INSERT INTO campus_status_updates
-                   (campus_id, service_date, status, message, new_time, updated_by, updated_at)
-                   VALUES (?, ?, 'delayed', ?, '10:30', 'Demo team', ?)""",
-                (riverside[0], upcoming_sunday(today).isoformat(),
-                 "Parking lot is icy. The 9:00 service moves to 10:30.",
-                 datetime.now().isoformat(timespec="seconds")))
-    db.commit()
 
 
 # ---------- weather alerts ----------
@@ -99,19 +69,6 @@ def alerts_for_city(city):
 
 # ---------- campus status ----------
 
-def _service_date():
-    raw = request.args.get("date")
-    if not raw:
-        return upcoming_sunday(_today())
-    try:
-        d = date.fromisoformat(raw)
-    except ValueError:
-        raise ApiError("Date must look like YYYY-MM-DD")
-    if d.weekday() != 6:
-        raise ApiError("Status is set per Sunday")
-    return d
-
-
 def _latest(db, campus_id, sunday):
     """The newest update for a campus and Sunday; no update means Open."""
     return db.execute(
@@ -125,7 +82,7 @@ def _latest(db, campus_id, sunday):
 def all_status():
     """Public view: every campus's status for the Sunday, plus weather alerts."""
     db = get_db()
-    sunday = _service_date()
+    sunday = sunday_arg("Status is set per Sunday")
     campuses, weather_ok = [], True
     for c in db.execute("SELECT id, name, city FROM campuses ORDER BY name").fetchall():
         row = _latest(db, c["id"], sunday)
@@ -152,7 +109,7 @@ def history(campus_id):
     rows = db.execute(
         """SELECT status, message, new_time, updated_by, updated_at FROM campus_status_updates
            WHERE campus_id = ? AND service_date = ? ORDER BY id DESC""",
-        (campus_id, _service_date().isoformat())).fetchall()
+        (campus_id, sunday_arg("Status is set per Sunday").isoformat())).fetchall()
     return jsonify([dict(r) for r in rows])
 
 
@@ -162,11 +119,11 @@ def set_status(campus_id):
     db = get_db()
     if not db.execute("SELECT 1 FROM campuses WHERE id = ?", (campus_id,)).fetchone():
         raise ApiError("Campus not found", 404)
-    sunday = _service_date()
-    if sunday < _today():
+    sunday = sunday_arg("Status is set per Sunday")
+    if sunday < today():
         raise ApiError("That Sunday has already passed")
 
-    data = _json()
+    data = json_body()
     status = data.get("status")
     if status not in STATUSES:
         raise ApiError("Status must be open, delayed, closed or online_only")

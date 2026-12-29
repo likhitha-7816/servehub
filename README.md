@@ -13,7 +13,7 @@ ServeHub is a small full-stack web app for the weekend operations work of a chur
 - **Campus Ready:** a Sunday-morning checklist each campus ticks off (doors, kids rooms, sound check, coffee, parking). Problems need a short note. An HQ view shows every campus as Ready, In progress, Problem or Not started, and refreshes itself every 15 seconds.
 - **Campus Status:** whether each campus is Open, Delayed, Closed or Online only this Sunday, with a message for the public and a full change history. Live severe-weather alerts for each campus city come from the free US National Weather Service.
 
-A campus picker in the header filters every page, and the app remembers your choice between visits.
+A campus picker in the menu filters every page, and the app remembers your choice between visits.
 
 ![ServeHub dashboard showing weekend attendance, an 8-week trend chart, and volunteer shifts filled by team](docs/dashboard.png)
 
@@ -24,12 +24,12 @@ A campus picker in the header filters every page, and the app remembers your cho
 | Backend | Python 3, Flask, SQLite | A small JSON API with an app factory, so tests are easy to write |
 | Front end | Plain HTML, CSS and JavaScript modules | No build step; it shows a solid grasp of the DOM, `fetch` and state handling |
 | Charts | Hand-drawn SVG | No third-party library or CDN |
-| Tests | pytest | 60 tests covering business rules, input checks, and weather-service failures |
+| Tests | pytest | 63 tests covering business rules, input checks, and weather-service failures |
 
 ### Front-end details worth pointing out
 
 - **Accessibility:** a skip link, `aria-current` in the nav, `aria-live` toasts, labelled progress bars, native `<dialog>` for modals, visible focus rings, and keyboard support throughout.
-- **Responsive layout, dark mode and reduced motion:** CSS Grid, `prefers-color-scheme` and `prefers-reduced-motion`.
+- **Responsive layout and reduced motion:** CSS Grid, a sidebar that becomes a top menu on small screens, and `prefers-reduced-motion`.
 - **Safe rendering:** every piece of data is HTML-escaped before it goes into the page.
 - **Error handling:** server-side errors appear right on the form, and buttons are disabled while a request is in flight.
 
@@ -42,13 +42,28 @@ A campus picker in the header filters every page, and the app remembers your cho
 
 ### Code layout
 
-The original four pages live in `servehub/app.py`. Each newer module is its own Flask Blueprint in its own file, plugged into the app in a couple of lines:
+The code is split into layers, so each file has one job:
 
-| File | Module |
-|---|---|
-| `servehub/matcher.py` | Find Your Team |
-| `servehub/checklist.py` | Campus Ready |
-| `servehub/status.py` | Campus Status and weather alerts |
+```
+servehub/
+  app.py              builds the app and plugs everything in
+  helpers.py          shared tools: errors, dates, reading the request
+  db/
+    connection.py     opens and closes the SQLite database
+    schema.py         every table, in one place
+    seed.py           demo data for a fresh database
+  routes/             the endpoints, one Flask Blueprint per area
+    pages.py  lookups.py  dashboard.py  volunteers.py  shifts.py  attendance.py
+    matcher.py        Find Your Team
+    checklist.py      Campus Ready
+    status.py         Campus Status and weather alerts
+  templates/index.html
+  static/img/             the two church photos on the dashboard (CC0, from StockSnap)
+  static/css/styles.css   light theme and animations (respects "reduce motion")
+  static/js/app.js        the front end: calls the API and draws each page
+```
+
+All data is stored in SQLite (`instance/servehub.sqlite3`). On the free Render plan the server's disk is reset on each deploy or restart, so the live demo goes back to fresh demo data then.
 
 ## Run it
 

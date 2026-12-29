@@ -4,12 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ServeHub · Church Operations</title>
+  <meta name="theme-color" content="#ffffff">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Dancing+Script:wght@700&family=Source+Sans+3:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
-  <header class="topbar">
-    <div class="brand"><span class="logo" aria-hidden="true">◆</span> ServeHub</div>
+  <header class="sidebar">
+    <div class="brand">ServeHub</div>
     <nav aria-label="Main">
       <a href="#dashboard" data-route="dashboard">Dashboard</a>
       <a href="#schedule" data-route="schedule">Schedule</a>
@@ -28,7 +32,23 @@
   <main id="main" tabindex="-1">
     <!-- Dashboard -->
     <section id="view-dashboard" class="view" hidden>
-      <h1>Weekend overview</h1>
+      <div class="hero">
+        <div class="hero-copy">
+          <p class="hero-date" id="hero-date"></p>
+          <h1>Serving together <br>every <em>Sunday</em></h1>
+          <p class="hero-sub">Fill the open shifts, check each campus is ready, and see how last weekend went.</p>
+          <div class="hero-actions">
+            <a class="btn primary" href="#schedule">Fill open shifts</a>
+            <a class="btn" href="#ready">Check campuses</a>
+          </div>
+        </div>
+        <figure class="hero-art">
+          <div>
+            <img src="{{ url_for('static', filename='img/church.jpg') }}" alt="Stone church under a clear blue sky">
+            <img src="{{ url_for('static', filename='img/church-dome.jpg') }}" alt="Church dome with a golden cross against a blue sky">
+          </div>
+        </figure>
+      </div>
       <div class="kpis" id="kpis"></div>
       <div class="grid-2">
         <article class="card">
@@ -86,7 +106,7 @@
         <p class="form-error" role="alert"></p>
         <button class="btn primary" type="submit">Save attendance</button>
       </form>
-        <p><a class="btn" href="/api/attendance.csv" download>Download attendance (CSV)</a></p>
+      <p><a class="btn" href="/api/attendance.csv" download>Download attendance (CSV)</a></p>
     </section>
 
     <!-- Module 1: Serve Matcher -->

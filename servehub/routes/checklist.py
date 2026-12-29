@@ -1,88 +1,20 @@
 """Module 2: Sunday Readiness Checklist ("Campus Ready").
 
+Tables live in db/schema.py; the checklist items are in db/seed.py.
+
 Each campus ticks off the same pre-service checklist on Sunday morning.
 HQ sees every campus at a glance: Ready, In progress, Problem, or Not started.
 """
-from datetime import date, datetime, timedelta
+from datetime import datetime
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify
 
-from .app import ApiError, _json, _today
-from .db import get_db
+from ..db import get_db
+from ..helpers import ApiError, json_body, sunday_arg, today
 
 bp = Blueprint("checklist", __name__, url_prefix="/api/checklist")
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS checklist_items (
-    id INTEGER PRIMARY KEY,
-    area TEXT NOT NULL,
-    label TEXT NOT NULL,
-    sort INTEGER NOT NULL
-);
-CREATE TABLE IF NOT EXISTS checklist_status (
-    id INTEGER PRIMARY KEY,
-    campus_id INTEGER NOT NULL REFERENCES campuses(id),
-    service_date TEXT NOT NULL,
-    item_id INTEGER NOT NULL REFERENCES checklist_items(id),
-    status TEXT NOT NULL CHECK (status IN ('done', 'issue')),
-    note TEXT,
-    updated_by TEXT NOT NULL,
-    updated_at TEXT NOT NULL,
-    UNIQUE (campus_id, service_date, item_id)
-);
-"""
-
-# The checklist every campus uses. An item with no row in checklist_status is "pending".
-ITEMS = [
-    ("Doors & Safety", "Doors unlocked and greeters in place"),
-    ("Doors & Safety", "First-aid kit stocked and AED checked"),
-    ("Kids", "Kids rooms set up and cleaned"),
-    ("Kids", "Check-in stations and label printers working"),
-    ("Production", "Sound check done"),
-    ("Production", "Cameras and stream tested"),
-    ("Production", "Lyrics and message slides loaded"),
-    ("Guest Services", "Coffee and welcome table ready"),
-    ("Guest Services", "Info desk stocked"),
-    ("Parking", "Parking signs and cones out"),
-]
-
 STATUSES = ("done", "issue", "pending")
-
-
-def init_tables(db, today):
-    """Create this module's tables, the checklist items, and demo progress."""
-    db.executescript(SCHEMA)
-    if db.execute("SELECT COUNT(*) FROM checklist_items").fetchone()[0] == 0:
-        db.executemany("INSERT INTO checklist_items (area, label, sort) VALUES (?, ?, ?)",
-                       [(area, label, i) for i, (area, label) in enumerate(ITEMS)])
-    if db.execute("SELECT COUNT(*) FROM checklist_status").fetchone()[0] == 0:
-        _seed_demo_progress(db, upcoming_sunday(today))
-    db.commit()
-
-
-def _seed_demo_progress(db, sunday):
-    """Give each demo campus a different state so the HQ view has something to show."""
-    campus_ids = [r[0] for r in db.execute("SELECT id FROM campuses ORDER BY id")]
-    item_ids = [r[0] for r in db.execute("SELECT id FROM checklist_items ORDER BY sort")]
-    stamp = (datetime.now() - timedelta(minutes=20)).isoformat(timespec="seconds")  # "a little while ago"
-    plans = [
-        {i: "done" for i in item_ids},                       # 1st campus: all done -> Ready
-        {i: "done" for i in item_ids[:6]},                   # 2nd: 6 of 10 -> In progress
-        {**{i: "done" for i in item_ids[:4]}, item_ids[5]: "issue"},  # 3rd: has a problem
-    ]
-    for campus_id, plan in zip(campus_ids, plans):
-        for item_id, status in plan.items():
-            note = "Stream encoder won't connect" if status == "issue" else None
-            db.execute(
-                """INSERT INTO checklist_status
-                   (campus_id, service_date, item_id, status, note, updated_by, updated_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                (campus_id, sunday.isoformat(), item_id, status, note, "Demo team", stamp))
-
-
-def upcoming_sunday(today: date) -> date:
-    """Today if it's Sunday, otherwise the next Sunday."""
-    return today + timedelta(days=(6 - today.weekday()) % 7)
 
 
 def campus_status(done, issues, total):
@@ -96,20 +28,6 @@ def campus_status(done, issues, total):
     return "in_progress"
 
 
-def _service_date():
-    """The Sunday being prepared: ?date=YYYY-MM-DD, or the upcoming Sunday."""
-    raw = request.args.get("date")
-    if not raw:
-        return upcoming_sunday(_today())
-    try:
-        d = date.fromisoformat(raw)
-    except ValueError:
-        raise ApiError("Date must look like YYYY-MM-DD")
-    if d.weekday() != 6:
-        raise ApiError("Checklists are for Sundays")
-    return d
-
-
 def _campus(db, campus_id):
     row = db.execute("SELECT id, name FROM campuses WHERE id = ?", (campus_id,)).fetchone()
     if not row:
@@ -121,7 +39,7 @@ def _campus(db, campus_id):
 def overview():
     """HQ view: one summary per campus for the Sunday."""
     db = get_db()
-    sunday = _service_date()
+    sunday = sunday_arg()
     total = db.execute("SELECT COUNT(*) FROM checklist_items").fetchone()[0]
     campuses = []
     for c in db.execute("SELECT id, name FROM campuses ORDER BY name").fetchall():
@@ -146,7 +64,7 @@ def campus_checklist(campus_id):
     """One campus's full checklist, grouped by area in the browser."""
     db = get_db()
     campus = _campus(db, campus_id)
-    sunday = _service_date()
+    sunday = sunday_arg()
     items = db.execute(
         """SELECT ci.id, ci.area, ci.label,
                   COALESCE(cs.status, 'pending') AS status, cs.note, cs.updated_by, cs.updated_at
@@ -166,11 +84,11 @@ def update_item(campus_id, item_id):
     _campus(db, campus_id)
     if not db.execute("SELECT 1 FROM checklist_items WHERE id = ?", (item_id,)).fetchone():
         raise ApiError("Checklist item not found", 404)
-    sunday = _service_date()
-    if sunday < _today():
+    sunday = sunday_arg()
+    if sunday < today():
         raise ApiError("That Sunday has already passed")
 
-    data = _json()
+    data = json_body()
     status = data.get("status")
     if status not in STATUSES:
         raise ApiError("Status must be done, issue or pending")

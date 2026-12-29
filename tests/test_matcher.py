@@ -4,7 +4,7 @@ from datetime import date
 import pytest
 
 from servehub import create_app
-from servehub.matcher import MAX_POINTS, QUESTIONS, score_answers
+from servehub.routes.matcher import MAX_POINTS, QUESTIONS, score_answers
 
 TECH = {"setting": "tech", "crowd": "behind", "strength": "gadgets", "weather": "indoors", "time": "09:00"}
 OUTDOOR = {"setting": "outside", "crowd": "love", "strength": "chaos", "weather": "any", "time": "either"}

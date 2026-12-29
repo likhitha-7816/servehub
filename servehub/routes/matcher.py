@@ -6,8 +6,8 @@ and the teams with the most points win.
 """
 from flask import Blueprint, jsonify
 
-from .app import ApiError, _json, _today
-from .db import get_db
+from ..db import get_db
+from ..helpers import ApiError, json_body, today
 
 bp = Blueprint("matcher", __name__, url_prefix="/api/matcher")
 
@@ -131,7 +131,7 @@ def questions():
 @bp.post("/results")
 def results():
     """Score the answers and return the top 3 teams, with open shifts for each."""
-    data = _json()
+    data = json_body()
     answers = data.get("answers")
     if not isinstance(answers, dict):
         raise ApiError("'answers' must be an object of question id to option id")
@@ -156,7 +156,7 @@ def results():
         r["team_id"] = team_ids.get(r["team"])
         sql = """SELECT COUNT(*) FROM shifts sh JOIN services s ON s.id = sh.service_id
                  WHERE sh.team_id = ? AND sh.volunteer_id IS NULL AND s.service_date >= ?"""
-        params = [r["team_id"], _today().isoformat()]
+        params = [r["team_id"], today().isoformat()]
         if campus_id:
             sql += " AND s.campus_id = ?"
             params.append(campus_id)

@@ -56,13 +56,34 @@ const views = { dashboard: renderDashboard, schedule: renderSchedule, volunteers
 function route() {
   const name = location.hash.slice(1) in views ? location.hash.slice(1) : "dashboard";
   $$(".view").forEach((v) => (v.hidden = v.id !== `view-${name}`));
+  window.scrollTo(0, 0);  // every page starts at its top
   if (name !== "ready") stopReadyRefresh();  // only refresh Campus Ready while it's on screen
   $$("nav a").forEach((a) => a.dataset.route === name ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   views[name]().catch((e) => toast(e.message));
 }
 
+// Numbers on the dashboard roll up from 0 when the page shows.
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function countUp(root) {
+  root.querySelectorAll("[data-count]").forEach((el) => {
+    const end = Number(el.dataset.count);
+    if (reduceMotion || !end) return;
+    const start = performance.now(), ms = 900;
+    const step = (now) => {
+      const t = Math.min((now - start) / ms, 1);
+      el.textContent = fmt.format(Math.round(end * (1 - (1 - t) ** 3)));
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
+
 // ---------- dashboard ----------
 async function renderDashboard() {
+  const sunday = new Date();
+  sunday.setDate(sunday.getDate() + ((7 - sunday.getDay()) % 7));
+  $("#hero-date").textContent = `Next up: ${sunday.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}`;
+
   const d = await api(`/api/dashboard${qs({ campus_id: state.campusId })}`);
   const latest = d.latest;
   const delta = d.change_pct;
@@ -70,12 +91,14 @@ async function renderDashboard() {
     `<div class="delta ${delta >= 0 ? "up" : "down"}">${delta >= 0 ? "▲" : "▼"} ${Math.abs(delta)}% vs prior week</div>`;
 
   $("#kpis").innerHTML = [
-    { label: `In person · ${latest ? fmtDate(latest.service_date) : "—"}`, value: latest ? fmt.format(latest.in_person) : "—", extra: deltaHtml },
-    { label: "Online viewers", value: latest ? fmt.format(latest.online) : "—" },
-    { label: "Active volunteers", value: fmt.format(d.active_volunteers) },
-    { label: "Open shifts (next 2 weeks)", value: fmt.format(d.open_shifts),
-      extra: d.fill_rate == null ? "" : `<div class="delta muted">${d.fill_rate}% filled</div>` },
-  ].map((k) => `<div class="card kpi"><div class="label">${esc(k.label)}</div><div class="value">${k.value}</div>${k.extra || ""}</div>`).join("");
+    { label: `In person · ${latest ? fmtDate(latest.service_date) : "—"}`, n: latest?.in_person, extra: deltaHtml },
+    { label: "Online viewers", n: latest?.online },
+    { label: "Active volunteers", n: d.active_volunteers },
+    { label: "Open shifts (next 2 weeks)", n: d.open_shifts,
+      extra: d.fill_rate == null ? "" : `<div class="delta">${d.fill_rate}% filled</div>` },
+  ].map((k) => `<div class="kpi"><div class="label">${esc(k.label)}</div>
+      <div class="value" ${k.n != null ? `data-count="${k.n}"` : ""}>${k.n != null ? fmt.format(k.n) : "—"}</div>${k.extra || ""}</div>`).join("");
+  countUp($("#kpis"));
 
   drawTrend($("#trend-chart"), d.trend);
 
@@ -99,11 +122,15 @@ function drawTrend(el, data) {
 
   el.setAttribute("aria-label", `In-person attendance from ${fmt.format(vals[0])} to ${fmt.format(vals.at(-1))} over ${data.length} weekends`);
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}">
+    <defs>
+      <linearGradient id="line-grad" x1="0" x2="1"><stop offset="0" style="stop-color:var(--accent)"/><stop offset="1" style="stop-color:var(--accent)"/></linearGradient>
+      <linearGradient id="area-grad" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--accent);stop-opacity:.18"/><stop offset="1" style="stop-color:var(--accent);stop-opacity:0"/></linearGradient>
+    </defs>
     ${ticks.map((t) => `<line class="axis" x1="${P.l}" x2="${W - P.r}" y1="${y(t)}" y2="${y(t)}"/>
       <text x="${P.l - 8}" y="${y(t) + 4}" text-anchor="end">${fmt.format(Math.round(t / 10) * 10)}</text>`).join("")}
     <polygon class="area" points="${P.l},${H - P.b} ${pts.join(" ")} ${x(data.length - 1)},${H - P.b}"/>
-    <polyline class="line" points="${pts.join(" ")}"/>
-    ${data.map((d, i) => `<circle class="dot" cx="${x(i)}" cy="${y(d.in_person)}" r="4"><title>${fmtDate(d.service_date)}: ${fmt.format(d.in_person)}</title></circle>
+    <polyline class="line" pathLength="1" points="${pts.join(" ")}"/>
+    ${data.map((d, i) => `<circle class="dot" style="--i:${i}" cx="${x(i)}" cy="${y(d.in_person)}" r="4"><title>${fmtDate(d.service_date)}: ${fmt.format(d.in_person)}</title></circle>
       <text x="${x(i)}" y="${H - 8}" text-anchor="middle">${fmtDate(d.service_date)}</text>`).join("")}
   </svg>`;
 }
@@ -128,7 +155,7 @@ async function renderSchedule() {
       <h2><span>${fmtDate(d, { weekday: "short", month: "short", day: "numeric" })} · ${fmtTime(t)} · ${esc(campus)}</span>
         <span class="muted">${open} open</span></h2>
       <ul class="shift-list">${items.map((s) => `
-        <li class="shift">
+        <li class="shift" style="--i:${items.indexOf(s)}">
           <div><strong>${esc(s.role)}</strong><div class="team">${esc(s.team)}</div></div>
           <div>${s.volunteer_id ? esc(s.volunteer) : `<span class="badge open">Open</span>`}</div>
           <div>${s.volunteer_id
@@ -212,7 +239,7 @@ async function showResults() {
   $("#join-form").hidden = true;
   const where = state.campusId ? `at ${state.campuses.find((c) => String(c.id) === state.campusId)?.name}` : "across all campuses";
   $("#match-cards").innerHTML = matches.map((m, i) => `
-    <article class="card match-card ${i === 0 ? "best" : ""}">
+    <article class="card match-card ${i === 0 ? "best" : ""}" style="--i:${i}">
       ${i === 0 ? `<span class="badge active">Best match</span>` : ""}
       <h3>${esc(m.team)}</h3>
       <div class="bar" role="progressbar" aria-label="${esc(m.team)} match" aria-valuenow="${m.percent}" aria-valuemin="0" aria-valuemax="100"><span style="width:${m.percent}%"></span></div>
@@ -406,6 +433,8 @@ function wireReady() {
 const STATUS_LABEL = { open: "Open", delayed: "Delayed", closed: "Closed", online_only: "Online only" };
 
 async function renderStatus() {
+  // The first weather check can take a few seconds, so say what's happening.
+  if (!$("#status-cards").children.length) $("#weather-banner").textContent = "Checking campuses and weather…";
   const data = await api("/api/status");
   $("#status-meta").textContent = fmtDate(data.service_date, { weekday: "long", month: "long", day: "numeric" });
 
