@@ -42,39 +42,61 @@ A campus picker in the menu filters every page, and the app remembers your choic
 
 ### Code layout
 
-The code is split into layers, so each file has one job:
+The Python code and the browser code live in separate folders, and each file has one job:
 
 ```
 servehub/
-  app.py              builds the app and plugs everything in
-  helpers.py          shared tools: errors, dates, reading the request
-  db/
-    connection.py     opens and closes the SQLite database
-    schema.py         every table, in one place
-    seed.py           demo data for a fresh database
-  routes/             the endpoints, one Flask Blueprint per area
-    pages.py  lookups.py  dashboard.py  volunteers.py  shifts.py  attendance.py
-    matcher.py        Find Your Team
-    checklist.py      Campus Ready
-    status.py         Campus Status and weather alerts
-  templates/index.html
-  static/img/             the two church photos on the dashboard (CC0, from StockSnap)
-  static/css/styles.css   light theme and animations (respects "reduce motion")
-  static/js/app.js        the front end: calls the API and draws each page
+├── backend/
+│   ├── app/
+│   │   ├── __init__.py
+│   │   ├── main.py               # builds the app and plugs everything in
+│   │   ├── config.py             # folders and settings
+│   │   ├── database.py           # opens, closes and sets up the SQLite database
+│   │   ├── helpers.py            # shared tools: errors, dates, reading the request
+│   │   ├── models/               # the tables
+│   │   │   ├── core.py           # campuses, teams, volunteers, shifts, attendance
+│   │   │   ├── checklist.py      # Campus Ready
+│   │   │   └── campus_status.py  # Campus Status
+│   │   ├── routes/               # the endpoints, one Flask Blueprint per area
+│   │   │   ├── pages.py  lookups.py  dashboard.py
+│   │   │   ├── volunteers.py  shifts.py  attendance.py
+│   │   │   └── matcher.py  checklist.py  status.py
+│   │   └── services/             # the logic behind the routes
+│   │       ├── matcher_service.py   # quiz questions and scoring
+│   │       ├── weather_service.py   # live weather alerts
+│   │       └── seed_service.py      # fills a new database with demo data
+│   ├── seeds/demo_data.json      # demo campuses, teams, names and checklist
+│   ├── tests/                    # pytest
+│   └── requirements.txt
+├── frontend/
+│   ├── static/
+│   │   ├── css/styles.css        # light theme and animations (respects "reduce motion")
+│   │   ├── js/app.js             # calls the API and draws each page
+│   │   └── images/               # the two church photos (CC0, from StockSnap)
+│   └── templates/
+│       ├── base.html             # the page frame
+│       ├── index.html            # the seven views
+│       └── partials/             # navbar.html, dialogs.html
+├── data/                         # the local database (created on first run, not in Git)
+├── docs/dashboard.png
+├── .gitignore
+├── pytest.ini
+├── render.yaml                   # hosting setup
+└── README.md
 ```
 
-All data is stored in SQLite (`instance/servehub.sqlite3`). On the free Render plan the server's disk is reset on each deploy or restart, so the live demo goes back to fresh demo data then.
+All data is stored in SQLite (`data/servehub.sqlite3`). On the free Render plan the server's disk is reset on each deploy or restart, so the live demo goes back to fresh demo data then.
 
 ## Run it
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
-flask --app servehub run --debug
+pip install -r backend/requirements.txt
+flask --app backend/app run --debug
 ```
 
-Then open http://127.0.0.1:5000. On first run the app creates `instance/servehub.sqlite3` with realistic demo data (3 campuses, about 120 volunteers, 8 weeks of attendance). To start over, delete that file.
+Then open http://127.0.0.1:5000. On first run the app creates `data/servehub.sqlite3` with realistic demo data (3 campuses, about 120 volunteers, 8 weeks of attendance). To start over, delete that file.
 
 Run the tests with:
 
@@ -84,7 +106,7 @@ python -m pytest -q
 
 ## Deploy
 
-The live demo runs on [Render](https://render.com)'s free plan. [`render.yaml`](render.yaml) holds the whole setup: install `requirements.txt`, start the app with gunicorn, and check `/api/campuses` for health. Every push to `main` deploys automatically.
+The live demo runs on [Render](https://render.com)'s free plan. [`render.yaml`](render.yaml) holds the whole setup: install `backend/requirements.txt`, start the app with gunicorn, and check `/api/campuses` for health. Every push to `main` deploys automatically.
 
 ## API
 

@@ -1,5 +1,7 @@
 .venv/
 __pycache__/
 instance/
+data/
+.env
 *.sqlite3
 .claude/

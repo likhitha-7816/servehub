@@ -1,0 +1,42 @@
+  <!-- Dialogs -->
+  <dialog id="assign-dialog" aria-labelledby="assign-title">
+    <form method="dialog" id="assign-form">
+      <h2 id="assign-title">Fill shift</h2>
+      <p id="assign-desc" class="muted"></p>
+      <label>Volunteer <select name="volunteer_id" required></select></label>
+      <p class="form-error" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" class="btn primary">Assign</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="volunteer-dialog" aria-labelledby="vol-title">
+    <form method="dialog" id="volunteer-form" novalidate>
+      <h2 id="vol-title">Add volunteer</h2>
+      <label>First name <input name="first_name" required autocomplete="given-name"></label>
+      <label>Last name <input name="last_name" required autocomplete="family-name"></label>
+      <label>Email <input name="email" type="email" required autocomplete="email"></label>
+      <label>Campus <select name="campus_id" required></select></label>
+      <label>Team <select name="team_id" required></select></label>
+      <p class="form-error" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="issue-dialog" aria-labelledby="issue-title">
+    <form method="dialog" id="issue-form">
+      <h2 id="issue-title">Report a problem</h2>
+      <p id="issue-item" class="muted"></p>
+      <label>What's wrong? <textarea name="note" rows="3" required placeholder="e.g. Stream encoder won't connect"></textarea></label>
+      <p class="form-error" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" class="btn primary">Report problem</button>
+      </div>
+    </form>
+  </dialog>

@@ -1,0 +1,171 @@
+{% extends 'base.html' %}
+
+{% block content %}
+    <!-- Dashboard -->
+    <section id="view-dashboard" class="view" hidden>
+      <div class="hero">
+        <div class="hero-copy">
+          <p class="hero-date" id="hero-date"></p>
+          <h1>Serving together <br>every <em>Sunday</em></h1>
+          <p class="hero-sub">Fill the open shifts, check each campus is ready, and see how last weekend went.</p>
+          <div class="hero-actions">
+            <a class="btn primary" href="#schedule">Fill open shifts</a>
+            <a class="btn" href="#ready">Check campuses</a>
+          </div>
+        </div>
+        <figure class="hero-art">
+          <div>
+            <img src="{{ url_for('static', filename='images/church.jpg') }}" alt="Stone church under a clear blue sky">
+            <img src="{{ url_for('static', filename='images/church-dome.jpg') }}" alt="Church dome with a golden cross against a blue sky">
+          </div>
+        </figure>
+      </div>
+      <div class="kpis" id="kpis"></div>
+      <div class="grid-2">
+        <article class="card">
+          <h2>In-person attendance, last 8 weekends</h2>
+          <div id="trend-chart" class="chart" role="img"></div>
+        </article>
+        <article class="card">
+          <h2>Upcoming shifts filled, by team</h2>
+          <div id="team-bars"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Schedule -->
+    <section id="view-schedule" class="view" hidden>
+      <div class="view-head">
+        <h1>Volunteer schedule</h1>
+        <div class="segmented" role="group" aria-label="Show shifts">
+          <button type="button" data-status="open" aria-pressed="true">Open</button>
+          <button type="button" data-status="" aria-pressed="false">All</button>
+          <button type="button" data-status="filled" aria-pressed="false">Filled</button>
+        </div>
+      </div>
+      <div id="schedule-list"></div>
+    </section>
+
+    <!-- Volunteers -->
+    <section id="view-volunteers" class="view" hidden>
+      <div class="view-head">
+        <h1>Volunteers</h1>
+        <button type="button" class="btn primary" id="add-volunteer-btn">Add volunteer</button>
+      </div>
+      <div class="filters">
+        <label>Search <input type="search" id="vol-search" placeholder="Name or email"></label>
+        <label>Team <select id="vol-team"><option value="">All teams</option></select></label>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Name</th><th>Email</th><th>Campus</th><th>Team</th><th>Status</th></tr></thead>
+          <tbody id="vol-rows"></tbody>
+        </table>
+      </div>
+      <p class="muted" id="vol-count"></p>
+    </section>
+
+    <!-- Attendance -->
+    <section id="view-attendance" class="view" hidden>
+      <h1>Record attendance</h1>
+      <form id="attendance-form" class="card form" novalidate>
+        <label>Campus <select name="campus_id" required></select></label>
+        <label>Service date <input type="date" name="service_date" required></label>
+        <label>Adults <input type="number" name="adults" min="0" required inputmode="numeric"></label>
+        <label>Kids <input type="number" name="kids" min="0" required inputmode="numeric"></label>
+        <label>Online viewers <input type="number" name="online" min="0" required inputmode="numeric"></label>
+        <p class="form-error" role="alert"></p>
+        <button class="btn primary" type="submit">Save attendance</button>
+      </form>
+      <p><a class="btn" href="/api/attendance.csv" download>Download attendance (CSV)</a></p>
+    </section>
+
+    <!-- Module 1: Serve Matcher -->
+    <section id="view-match" class="view" hidden>
+      <h1>Find your team</h1>
+      <p class="muted">Answer 5 quick questions and we'll suggest where you'd love to serve.</p>
+
+      <div id="quiz" class="card quiz">
+        <div class="quiz-progress" role="progressbar" aria-label="Quiz progress" aria-valuemin="0" aria-valuemax="5">
+          <span></span>
+        </div>
+        <p class="quiz-step muted"></p>
+        <fieldset>
+          <legend class="quiz-question"></legend>
+          <div class="quiz-options"></div>
+        </fieldset>
+        <div class="actions">
+          <button type="button" class="btn" id="quiz-back">Back</button>
+          <button type="button" class="btn primary" id="quiz-next" disabled>Next</button>
+        </div>
+      </div>
+
+      <div id="quiz-results" hidden>
+        <h2 class="results-title">Your best matches</h2>
+        <div id="match-cards" class="match-cards"></div>
+        <form id="join-form" class="card form" novalidate hidden>
+          <h2 id="join-title">Join the team</h2>
+          <label>First name <input name="first_name" required autocomplete="given-name"></label>
+          <label>Last name <input name="last_name" required autocomplete="family-name"></label>
+          <label>Email <input name="email" type="email" required autocomplete="email"></label>
+          <label>Campus <select name="campus_id" required></select></label>
+          <input type="hidden" name="team_id">
+          <p class="form-error" role="alert"></p>
+          <button class="btn primary" type="submit">Join team</button>
+        </form>
+        <button type="button" class="btn" id="quiz-restart">Take the quiz again</button>
+      </div>
+    </section>
+
+    <!-- Module 2: Sunday Readiness Checklist -->
+    <section id="view-ready" class="view" hidden>
+      <div class="view-head">
+        <h1>Campus ready</h1>
+        <p class="muted" id="ready-meta" aria-live="polite"></p>
+      </div>
+
+      <h2>All campuses</h2>
+      <div id="ready-overview" class="ready-grid"></div>
+
+      <article id="ready-campus" class="card" hidden>
+        <div class="view-head">
+          <h2 id="ready-campus-title"></h2>
+          <label class="ready-name">Your name
+            <input id="ready-name" placeholder="So HQ knows who checked it" autocomplete="name">
+          </label>
+        </div>
+        <div id="ready-items"></div>
+      </article>
+    </section>
+
+    <!-- Module 3: Weather & Closure Status -->
+    <section id="view-status" class="view" hidden>
+      <div class="view-head">
+        <h1>Campus status</h1>
+        <p class="muted" id="status-meta"></p>
+      </div>
+      <div id="weather-banner" class="weather-banner" role="status"></div>
+      <div id="status-cards" class="status-grid"></div>
+
+      <form id="status-form" class="card form status-form" novalidate>
+        <h2>Update a campus <span class="muted">(staff)</span></h2>
+        <label>Campus <select name="campus_id" required></select></label>
+        <fieldset class="status-choice">
+          <legend>Status</legend>
+          <label><input type="radio" name="status" value="open" checked> Open</label>
+          <label><input type="radio" name="status" value="delayed"> Delayed</label>
+          <label><input type="radio" name="status" value="closed"> Closed</label>
+          <label><input type="radio" name="status" value="online_only"> Online only</label>
+        </fieldset>
+        <label id="new-time-field" hidden>New start time <input type="time" name="new_time"></label>
+        <label>Message for everyone
+          <textarea name="message" rows="2" placeholder="e.g. Roads are icy. Join us online at 9:00 and 11:00."></textarea>
+        </label>
+        <label>Your name <input name="updated_by" autocomplete="name"></label>
+        <p class="form-error" role="alert"></p>
+        <button class="btn primary" type="submit">Publish status</button>
+      </form>
+    </section>
+{% endblock %}
+
+{% block dialogs %}{% include 'partials/dialogs.html' %}{% endblock %}

@@ -1,0 +1,29 @@
+{
+  "campuses": [
+    ["North Campus", "Edmond, OK"],
+    ["Midtown Campus", "Oklahoma City, OK"],
+    ["Riverside Campus", "Tulsa, OK"]
+  ],
+  "teams": {
+    "Guest Services": ["Greeter", "Usher", "Info Desk"],
+    "Kids": ["Check-in", "Small Group Leader", "Room Lead"],
+    "Production": ["Camera", "Audio", "Lyrics"],
+    "Worship": ["Vocals", "Keys", "Guitar"],
+    "Parking": ["Lot Lead", "Traffic"]
+  },
+  "service_times": ["09:00", "11:00"],
+  "first_names": ["Ava", "Noah", "Mia", "Liam", "Zoe", "Eli", "Grace", "Caleb", "Ruth", "Isaac", "Leah", "Micah", "Hannah", "Josiah", "Esther", "Levi", "Naomi", "Ezra", "Lydia", "Asher"],
+  "last_names": ["Johnson", "Nguyen", "Patel", "Garcia", "Smith", "Kim", "Brown", "Lopez", "Davis", "Wilson", "Martinez", "Clark", "Lewis", "Young", "Hall"],
+  "checklist_items": [
+    ["Doors & Safety", "Doors unlocked and greeters in place"],
+    ["Doors & Safety", "First-aid kit stocked and AED checked"],
+    ["Kids", "Kids rooms set up and cleaned"],
+    ["Kids", "Check-in stations and label printers working"],
+    ["Production", "Sound check done"],
+    ["Production", "Cameras and stream tested"],
+    ["Production", "Lyrics and message slides loaded"],
+    ["Guest Services", "Coffee and welcome table ready"],
+    ["Guest Services", "Info desk stocked"],
+    ["Parking", "Parking signs and cones out"]
+  ]
+}

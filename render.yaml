@@ -3,8 +3,8 @@ services:
     name: servehub
     runtime: python
     plan: free
-    buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn "servehub:create_app()" --bind 0.0.0.0:$PORT
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: gunicorn --chdir backend "app:create_app()" --bind 0.0.0.0:$PORT
     healthCheckPath: /api/campuses
     envVars:
       - key: PYTHON_VERSION
